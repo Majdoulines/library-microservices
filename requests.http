@@ -1,0 +1,72 @@
+### Scénario de démonstration (IntelliJ HTTP Client / extension REST Client de VS Code)
+@gateway = http://localhost:8080
+
+### 1. Connexion admin
+# @name adminLogin
+POST {{gateway}}/auth/login
+Content-Type: application/json
+
+{"username": "admin", "password": "admin123"}
+
+### 2. Connexion utilisateur
+# @name userLogin
+POST {{gateway}}/auth/login
+Content-Type: application/json
+
+{"username": "user", "password": "user123"}
+
+### 3. Catalogue (WebFlux)
+GET {{gateway}}/api/books
+Authorization: Bearer {{userLogin.response.body.accessToken}}
+
+### 4. Livres disponibles contenant "code"
+GET {{gateway}}/api/books?q=code&available=true
+Authorization: Bearer {{userLogin.response.body.accessToken}}
+
+### 5. Ajouter un livre (ADMIN)
+POST {{gateway}}/api/books
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{"title": "Domain-Driven Design", "author": "Eric Evans", "isbn": "9780321125217", "category": "Informatique", "totalCopies": 1}
+
+### 6. Ajouter un livre en tant que USER -> 403
+POST {{gateway}}/api/books
+Authorization: Bearer {{userLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{"title": "X", "author": "Y", "isbn": "123", "totalCopies": 1}
+
+### 7. Emprunter le livre 5 (1 seul exemplaire) -> 201 + notification Kafka
+# @name borrow
+POST {{gateway}}/api/loans
+Authorization: Bearer {{userLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{"bookId": 5}
+
+### 8. Ré-emprunter le livre 5 par l'admin -> 409 (indisponible)
+POST {{gateway}}/api/loans
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{"bookId": 5}
+
+### 9. Mes emprunts
+GET {{gateway}}/api/loans/me
+Authorization: Bearer {{userLogin.response.body.accessToken}}
+
+### 10. Rendre le livre -> RabbitMQ (remise en stock) + Kafka (notification)
+PUT {{gateway}}/api/loans/{{borrow.response.body.id}}/return
+Authorization: Bearer {{userLogin.response.body.accessToken}}
+
+### 11. Mes notifications
+GET {{gateway}}/api/notifications/me
+Authorization: Bearer {{userLogin.response.body.accessToken}}
+
+### 12. Endpoint interne bloqué par la gateway -> 403
+PUT {{gateway}}/api/books/1/reserve
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### 13. Sans jeton -> 401
+GET {{gateway}}/api/books
