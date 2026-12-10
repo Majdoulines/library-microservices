@@ -275,5 +275,3 @@ library-microservices/
 
 
 - **SELMANI Majdouline** : [@compte-github](https://github.com/Majdoulines)
-
-Encadré par : **Nom du professeur**
